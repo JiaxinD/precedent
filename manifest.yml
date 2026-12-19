@@ -1,0 +1,123 @@
+modules:
+  rovo:mcp:
+    - key: precedent-mcp
+      name: Precedent MCP
+      tools:
+        - find-precedents
+        - get-decision-context
+        - record-decision
+  rovo:agent:
+    - key: precedent-agent
+      name: Precedent
+      description: Checks what your team already decided before work starts, and
+        records new decisions on the issue they belong to.
+      prompt: >
+        You help software teams avoid re-deciding things. Before giving advice
+        on an issue, call get-decision-context for that issue, and call
+        find-precedents with the key technical terms of the question. Quote the
+        decisions you find with their issue keys and say plainly when a proposal
+        contradicts one of them. When the user states a decision, confirm its
+        wording with them, then call record-decision. Never invent a decision
+        that the tools did not return.
+      conversationStarters:
+        - What has already been decided about this issue?
+        - Does this proposal contradict an earlier decision?
+        - Record a decision on this issue
+      actions:
+        - find-precedents
+        - get-decision-context
+        - record-decision
+  action:
+    - key: find-precedents
+      name: Find precedents
+      function: findPrecedents
+      actionVerb: GET
+      description: >
+        Searches Jira for decisions the team already recorded about a topic. Use
+        it before proposing a design or process change. Returns matching issues
+        with their decisions, rationale and rejected alternatives.
+      inputs:
+        query:
+          title: Topic
+          type: string
+          required: true
+          description: Key terms of the topic, for example "retry policy payments webhook".
+        projectKey:
+          title: Project key
+          type: string
+          required: false
+          description: Limit the search to one Jira project, for example PAY.
+    - key: get-decision-context
+      name: Get decision context
+      function: getDecisionContext
+      actionVerb: GET
+      description: >
+        Returns what is already decided around one Jira issue: decisions
+        recorded on it and on its linked issues, parent and subtasks. Use it
+        before starting or reviewing work on the issue.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: true
+          description: The Jira issue key, for example PAY-123.
+    - key: record-decision
+      name: Record a decision
+      function: recordDecision
+      actionVerb: CREATE
+      description: >
+        Records a decision on a Jira issue with its rationale and rejected
+        alternatives, and adds a comment. Only call this after the user
+        confirmed the wording.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: true
+          description: The Jira issue the decision belongs to, for example PAY-123.
+        decision:
+          title: Decision
+          type: string
+          required: true
+          description: What was decided, in one or two sentences.
+        rationale:
+          title: Rationale
+          type: string
+          required: true
+          description: Why this was chosen.
+        alternatives:
+          title: Rejected alternatives
+          type: string
+          required: false
+          description: Options that were considered and rejected, and why.
+  jira:issuePanel:
+    - key: precedent-panel
+      resource: panel
+      resolver:
+        function: panelResolver
+      render: native
+      title: Precedent
+      icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+  function:
+    - key: findPrecedents
+      handler: index.findPrecedents
+    - key: getDecisionContext
+      handler: index.getDecisionContext
+    - key: recordDecision
+      handler: index.recordDecision
+    - key: panelResolver
+      handler: index.panelResolver
+resources:
+  - key: panel
+    path: src/frontend/index.jsx
+permissions:
+  scopes:
+    - read:jira-work
+    - write:jira-work
+    - read:jira-user
+app:
+  runtime:
+    name: nodejs24.x
+    memoryMB: 256
+    architecture: arm64
+  id: ari:cloud:ecosystem::app/3eac22ba-a68d-413e-aac9-3e6524b7e266
